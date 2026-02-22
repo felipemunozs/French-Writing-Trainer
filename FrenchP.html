@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>French Rewriter Trainer</title>
+  <style>
+    :root{
+      --bg:#0a0a0a;
+      --panel:#111;
+      --text:#e6e6e6;
+      --muted:#8b8b8b;
+      --muted2:#6f6f6f;
+      --good:#2dd36f;
+      --bad:#ff4d4d;
+      --accent:#7aa2ff;
+      --border:#252525;
+      --chip:#0f0f0f;
+      --tooltip:#0c0c0c;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Liberation Sans", sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+    .wrap{
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+    header{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom: 14px;
+    }
+    h1{
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: .2px;
+    }
+    .sub{
+      margin-top:6px;
+      font-size: 13px;
+      color:var(--muted);
+      line-height:1.35;
+    }
+
+    .stats{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+      align-items:center;
+    }
+    .pill{
+      background: #0f0f0f;
+      border:1px solid var(--border);
+      border-radius:999px;
+      padding:8px 10px;
+      font-size:12px;
+      color:var(--muted);
+      display:flex;
+      gap:8px;
+      align-items:center;
+      white-space:nowrap;
+    }
+    .pill b{color:var(--text); font-weight:700}
+
+    .controls{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      margin: 12px 0 14px;
+    }
+    button{
+      cursor:pointer;
+      background:#121212;
+      border:1px solid var(--border);
+      color:var(--text);
+      border-radius:10px;
+      padding:10px 12px;
+      font-size:13px;
+    }
+    button:hover{border-color:#3a3a3a}
+    button.primary{
+      border-color:#2a3b7a;
+      background: #0e1426;
+      color:#d7e3ff;
+    }
+    button.primary:hover{border-color:#3c57b6}
+    button.warn{
+      border-color:#7a2a2a;
+      background:#220e0e;
+      color:#ffd7d7;
+    }
+    .toggle{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      font-size:13px;
+      color:var(--muted);
+      user-select:none;
+      padding:8px 10px;
+      border:1px solid var(--border);
+      border-radius:10px;
+      background:#101010;
+    }
+    .toggle input{transform: translateY(1px);}
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.25fr .75fr;
+      gap:14px;
+      align-items:start;
+    }
+    @media (max-width: 900px){
+      .grid{grid-template-columns: 1fr;}
+      .stats{justify-content:flex-start}
+    }
+
+    .card{
+      background: var(--panel);
+      border:1px solid var(--border);
+      border-radius: 16px;
+      overflow:hidden;
+      box-shadow: 0 8px 24px rgba(0,0,0,.35);
+    }
+    .cardHead{
+      padding:12px 14px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .cardHead .label{
+      font-size:12px;
+      color:var(--muted2);
+    }
+
+    .area{
+      position:relative;
+      padding: 16px;
+      min-height: 320px;
+    }
+
+    /* === Alignment fixes (cursor/overlay) === */
+    .reference, .overlay, textarea#input{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+      font-size: 18px;
+      line-height: 1.65;
+      letter-spacing: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+
+      font-variant-ligatures: none;
+      font-feature-settings: "liga" 0;
+    }
+
+    .reference{
+      color: #6a6a6a;
+      user-select:none;
+    }
+    .overlay{
+      position:absolute;
+      inset: 16px;
+      pointer-events:none;
+    }
+    .overlay .good{color: var(--good);}
+    .overlay .bad{color: var(--bad);}
+    .overlay .rest{color: transparent;}
+
+    textarea#input{
+      position:absolute;
+      inset: 16px;
+      width: calc(100% - 32px);
+      height: calc(100% - 32px);
+      resize:none;
+      background: transparent;
+      color: transparent;
+      caret-color: var(--accent);
+      border: none;
+      outline: none;
+      padding:0;
+    }
+
+    .hint{
+      padding: 10px 16px 14px;
+      border-top:1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .side{
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+    .box{
+      background:#101010;
+      border:1px solid var(--border);
+      border-radius: 16px;
+      padding:14px;
+    }
+    .box h2{
+      margin:0 0 10px;
+      font-size: 14px;
+      color: #dcdcdc;
+    }
+    .box p{
+      margin:0 0 10px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height:1.45;
+    }
+    .box textarea{
+      width:100%;
+      min-height: 120px;
+      resize: vertical;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:#0c0c0c;
+      color: var(--text);
+      padding:10px;
+      font-size: 13px;
+      line-height:1.4;
+      outline:none;
+    }
+    .row{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top:10px;
+    }
+    .kbd{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size:12px;
+      padding:2px 6px;
+      border:1px solid var(--border);
+      border-radius:8px;
+      background:#0c0c0c;
+      color:#cfcfcf;
+    }
+
+    .accentBar{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      padding: 10px 14px;
+      border-bottom:1px solid var(--border);
+      background:#0f0f0f;
+      align-items:center;
+    }
+    .accentBar .title{
+      font-size:12px;
+      color:var(--muted2);
+      margin-right:8px;
+      white-space:nowrap;
+    }
+    .accentBtn{
+      background: var(--chip);
+      border:1px solid var(--border);
+      border-radius: 10px;
+      padding:8px 10px;
+      font-size:14px;
+      line-height:1;
+      min-width: 40px;
+      text-align:center;
+    }
+    .accentBtn:hover{border-color:#3a3a3a}
+    .accentBtn.small{
+      font-size:12px;
+      padding:8px 10px;
+      min-width:auto;
+      color:#d7e3ff;
+      border-color:#2a3b7a;
+      background:#0e1426;
+    }
+
+    /* Translator tooltip */
+    .tip{
+      position: fixed;
+      z-index: 50;
+      background: var(--tooltip);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 10px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.5);
+      max-width: 320px;
+      display:none;
+    }
+    .tip .w{
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .tip .t{
+      font-size: 14px;
+      color: var(--text);
+      line-height: 1.35;
+      min-height: 18px;
+    }
+    .tip .minirow{
+      display:flex;
+      gap:8px;
+      margin-top: 8px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+    .tip select{
+      background:#0c0c0c;
+      color:var(--text);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:6px 8px;
+      font-size:12px;
+      outline:none;
+    }
+    .tip .smallbtn{
+      padding:6px 8px;
+      font-size:12px;
+      border-radius:10px;
+      background:#121212;
+      border:1px solid var(--border);
+      color:var(--text);
+      cursor:pointer;
+    }
+    .tip .smallbtn:hover{border-color:#3a3a3a}
+
+    /* Word spans in reference */
+    .refWord{cursor: help;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>French Rewriter Trainer</h1>
+        <div class="sub">
+          Escribe sobre el texto gris. Verde = correcto, rojo = error. Timer inicia al escribir. (Hover sobre una palabra del texto gris para traducir.)
+        </div>
+      </div>
+      <div class="stats">
+        <div class="pill">Time: <b id="time">0:00</b></div>
+        <div class="pill">WPM: <b id="wpm">0</b></div>
+        <div class="pill">Accuracy: <b id="acc">100%</b></div>
+        <div class="pill">Progress: <b id="prog">0%</b></div>
+      </div>
+    </header>
+
+    <div class="controls">
+      <button class="primary" id="restartBtn">Restart</button>
+      <button id="newTextBtn">New (Public Domain)</button>
+      <button id="newsBtn">News (GDELT)</button>
+      <button class="warn" id="pauseBtn">Pause</button>
+      <button id="donateBtn">☕ Donate</button>
+
+      <label class="toggle"><input type="checkbox" id="ignoreSpaces" /> ignore extra spaces</label>
+      <label class="toggle"><input type="checkbox" id="lockCopy" checked /> prevent copy/select (training mode)</label>
+      <span class="sub">Tip: <span class="kbd">Tab</span> focus · <span class="kbd">Esc</span> restart</span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="cardHead">
+          <div class="label">Typing area</div>
+          <div class="label" id="sourceLabel">Source: Public domain (local)</div>
+        </div>
+
+        <div class="accentBar" id="accentBar">
+          <span class="title">Accents:</span>
+          <button class="accentBtn" data-char="é">é</button>
+          <button class="accentBtn" data-char="è">è</button>
+          <button class="accentBtn" data-char="ê">ê</button>
+          <button class="accentBtn" data-char="ë">ë</button>
+          <button class="accentBtn" data-char="à">à</button>
+          <button class="accentBtn" data-char="â">â</button>
+          <button class="accentBtn" data-char="î">î</button>
+          <button class="accentBtn" data-char="ï">ï</button>
+          <button class="accentBtn" data-char="ô">ô</button>
+          <button class="accentBtn" data-char="ù">ù</button>
+          <button class="accentBtn" data-char="û">û</button>
+          <button class="accentBtn" data-char="ç">ç</button>
+          <button class="accentBtn" data-char="œ">œ</button>
+          <button class="accentBtn" data-char="æ">æ</button>
+          <button class="accentBtn" data-char="’">’</button>
+
+          <button class="accentBtn small" id="toggleCapsBtn" title="Toggle case">Toggle case</button>
+        </div>
+
+        <div class="area" id="area">
+          <div class="reference" id="reference"></div>
+          <div class="overlay" id="overlay"></div>
+          <textarea id="input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        </div>
+
+        <div class="hint">
+          Traductor: pasa el mouse sobre una palabra del texto gris → aparece traducción (una palabra).
+        </div>
+      </div>
+
+      <div class="side">
+        <div class="box">
+          <h2>Paste your own French text</h2>
+          <p>Usa textos de dominio público o tuyos. Evita pegar libros con copyright.</p>
+          <textarea id="customText" placeholder="Colle ici un paragraphe en français…"></textarea>
+          <div class="row">
+            <button id="useCustomBtn" class="primary">Use this text</button>
+            <button id="clearCustomBtn">Clear</button>
+          </div>
+        </div>
+
+        <div class="box">
+          <h2>Word Translator (hover)</h2>
+          <p>Idioma de salida:</p>
+          <div class="row" style="margin-top:0;">
+            <select id="targetLang">
+              <option value="es" selected>Español</option>
+              <option value="fr">Français</option>
+            </select>
+            <button id="translatorTestBtn">Test translator</button>
+          </div>
+          <p class="sub" id="translatorStatus" style="margin-top:10px;">
+            Status: listo (usa LibreTranslate si responde; si no, fallback).
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hover tooltip -->
+  <div class="tip" id="tip">
+    <div class="w" id="tipWord">mot</div>
+    <div class="t" id="tipTrans">…</div>
+    <div class="minirow">
+      <select id="tipLang">
+        <option value="es" selected>ES</option>
+        <option value="fr">FR</option>
+      </select>
+      <button class="smallbtn" id="tipCopyBtn">Copy</button>
+      <button class="smallbtn" id="tipCloseBtn">Close</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================
+       Text sources (Public Domain local)
+       ========================= */
+    const PUBLIC_DOMAIN_FR = [
+      {
+        title: "Jules Verne (domaine public) — extrait court",
+        text: "Je regardai l’horizon. La mer était calme; l’air, immobile. Tout semblait attendre."
+      },
+      {
+        title: "Victor Hugo (domaine public) — extrait court",
+        text: "La nuit venait. Le vent s’était levé, et les rues se vidaient lentement."
+      },
+      {
+        title: "Guy de Maupassant (domaine public) — extrait court",
+        text: "Il marchait sans hâte, observant les passants, attentif à chaque détail."
+      },
+      {
+        title: "Fable (domaine public) — style simple",
+        text: "Rien ne sert de courir; il faut partir à point. On apprend mieux en avançant régulièrement."
+      }
+    ];
+
+    /* =========================
+       GDELT (News headlines)
+       - DOC 2.0 supports CORS wildcard "*" (good for browser fetch).
+       ========================= */
+    const GDELT_DOC_ENDPOINT = "https://api.gdeltproject.org/api/v2/doc/doc";
+    // Query strategy: ask for French content, last 24h, sorted by date desc.
+    // GDELT query syntax can vary; we keep it simple: keyword AND language filter.
+    // If language filter doesn't work for some queries, it still returns recent global results.
+    function makeGdeltUrl(){
+      const params = new URLSearchParams({
+        query: "lang:french",
+        mode: "ArtList",
+        format: "json",
+        sort: "DateDesc",
+        maxrecords: "20",
+        timespan: "24h"
+      });
+      return `${GDELT_DOC_ENDPOINT}?${params.toString()}`;
+    }
+
+    /* =========================
+       LibreTranslate (translator)
+       - Public instances list exists; some need API keys. We'll try a small list.
+       ========================= */
+    const LT_INSTANCES = [
+      // Try one or two; if they fail, we fallback.
+      "https://translate.flossboxin.org.in",
+      // If you self-host later, add your own here.
+    ];
+    const LT_TIMEOUT_MS = 4000;
+
+    /* =========================
+       Minimal fallback dictionary (FR->ES / ES->FR)
+       ========================= */
+    const FALLBACK_FR_ES = {
+      "je":"yo","tu":"tú","il":"él","elle":"ella","nous":"nosotros","vous":"ustedes","ils":"ellos",
+      "la":"la","le":"el","les":"los/las","un":"un","une":"una",
+      "mer":"mar","nuit":"noche","vent":"viento","rue":"calle","ville":"ciudad",
+      "calme":"tranquilo","air":"aire","regarder":"mirar","marcher":"caminar","apprendre":"aprender",
+      "mieux":"mejor","rien":"nada","courir":"correr","partir":"salir"
+    };
+
+    /* =========================
+       Elements
+       ========================= */
+    const referenceEl = document.getElementById("reference");
+    const overlayEl   = document.getElementById("overlay");
+    const inputEl     = document.getElementById("input");
+
+    const timeEl = document.getElementById("time");
+    const wpmEl  = document.getElementById("wpm");
+    const accEl  = document.getElementById("acc");
+    const progEl = document.getElementById("prog");
+
+    const restartBtn = document.getElementById("restartBtn");
+    const newTextBtn = document.getElementById("newTextBtn");
+    const newsBtn    = document.getElementById("newsBtn");
+    const pauseBtn   = document.getElementById("pauseBtn");
+    const donateBtn  = document.getElementById("donateBtn");
+
+    const ignoreSpacesEl = document.getElementById("ignoreSpaces");
+    const lockCopyEl = document.getElementById("lockCopy");
+
+    const customTextEl = document.getElementById("customText");
+    const useCustomBtn = document.getElementById("useCustomBtn");
+    const clearCustomBtn = document.getElementById("clearCustomBtn");
+
+    const accentBar = document.getElementById("accentBar");
+    const toggleCapsBtn = document.getElementById("toggleCapsBtn");
+
+    const sourceLabel = document.getElementById("sourceLabel");
+
+    const targetLangSel = document.getElementById("targetLang");
+    const translatorTestBtn = document.getElementById("translatorTestBtn");
+    const translatorStatus = document.getElementById("translatorStatus");
+
+    const tip = document.getElementById("tip");
+    const tipWordEl = document.getElementById("tipWord");
+    const tipTransEl = document.getElementById("tipTrans");
+    const tipLangSel = document.getElementById("tipLang");
+    const tipCopyBtn = document.getElementById("tipCopyBtn");
+    const tipCloseBtn = document.getElementById("tipCloseBtn");
+
+    /* =========================
+       Typing state + timer with pause
+       ========================= */
+    let targetText = "";
+    let startedAt = null;      // ms timestamp
+    let timer = null;
+
+    let paused = false;
+    let pausedAt = null;       // ms timestamp
+    let pausedTotalMs = 0;     // ms accumulated
+
+    function pickRandomPublicDomain(){
+      return PUBLIC_DOMAIN_FR[Math.floor(Math.random() * PUBLIC_DOMAIN_FR.length)];
+    }
+
+    function setTarget(text, metaLabel){
+      targetText = (text || "").replace(/\r\n/g, "\n").trim();
+      inputEl.value = "";
+      overlayEl.innerHTML = "";
+      stopTimer();
+      paused = false;
+      pausedAt = null;
+      pausedTotalMs = 0;
+      pauseBtn.textContent = "Pause";
+      pauseBtn.classList.add("warn");
+
+      renderReferenceAsWords(targetText);
+      updateAll();
+      focusTyping();
+
+      sourceLabel.textContent = metaLabel || "Source: custom";
+    }
+
+    function focusTyping(){
+      inputEl.focus();
+      const v = inputEl.value;
+      inputEl.setSelectionRange(v.length, v.length);
+    }
+
+    function startTimerIfNeeded(){
+      if (startedAt !== null) return;
+      startedAt = Date.now();
+      timer = setInterval(updateAll, 200);
+    }
+
+    function stopTimer(){
+      if (timer) clearInterval(timer);
+      timer = null;
+      startedAt = null;
+      paused = false;
+      pausedAt = null;
+      pausedTotalMs = 0;
+      timeEl.textContent = "0:00";
+      wpmEl.textContent = "0";
+    }
+
+    function getActiveElapsedMs(){
+      if (startedAt === null) return 0;
+      const now = Date.now();
+      const base = (paused ? pausedAt : now) - startedAt;
+      return Math.max(0, base - pausedTotalMs);
+    }
+
+    function elapsedSeconds(){
+      return Math.floor(getActiveElapsedMs() / 1000);
+    }
+
+    function formatTime(sec){
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${String(s).padStart(2,"0")}`;
+    }
+
+    function togglePause(){
+      if (startedAt === null) return; // no timer started yet
+      if (!paused){
+        paused = true;
+        pausedAt = Date.now();
+        pauseBtn.textContent = "Resume";
+      } else {
+        paused = false;
+        const now = Date.now();
+        pausedTotalMs += (now - pausedAt);
+        pausedAt = null;
+        pauseBtn.textContent = "Pause";
+      }
+      updateAll();
+      focusTyping();
+    }
+
+    /* =========================
+       Compare + overlay
+       ========================= */
+    function normalizeForCompare(s){
+      if (!ignoreSpacesEl.checked) return s;
+      return s.replace(/[ \t]+/g, " ");
+    }
+
+    function buildOverlay(typedRaw){
+      const typed = normalizeForCompare(typedRaw);
+      const target = normalizeForCompare(targetText);
+
+      const len = Math.max(typed.length, target.length);
+      let good = 0;
+
+      let html = "";
+      for (let i = 0; i < len; i++){
+        const tChar = typed[i] ?? "";
+        const rChar = target[i] ?? "";
+
+        if (tChar === ""){
+          html += `<span class="rest">${escapeHTML(rChar || " ")}</span>`;
+          continue;
+        }
+
+        if (tChar === rChar){
+          good++;
+          html += `<span class="good">${escapeHTML(tChar)}</span>`;
+        } else {
+          html += `<span class="bad">${escapeHTML(tChar)}</span>`;
+        }
+      }
+
+      const typedLen = typed.length;
+      const targetLen = target.length;
+
+      const accuracy = (typedLen === 0) ? 100 : Math.round((good / typedLen) * 100);
+      const progress = (targetLen === 0) ? 0 : Math.min(100, Math.round((typedLen / targetLen) * 100));
+
+      return { html, accuracy, progress, typedLen, targetLen };
+    }
+
+    function computeWPM(typedRaw, sec){
+      const typed = normalizeForCompare(typedRaw);
+      const minutes = Math.max(sec / 60, 1/60);
+      const words = typed.length / 5;
+      return Math.max(0, Math.round(words / minutes));
+    }
+
+    function updateAll(){
+      const typedRaw = inputEl.value;
+
+      const sec = elapsedSeconds();
+      if (startedAt !== null) timeEl.textContent = formatTime(sec);
+
+      const { html, accuracy, progress } = buildOverlay(typedRaw);
+      overlayEl.innerHTML = html;
+
+      accEl.textContent = `${accuracy}%`;
+      progEl.textContent = `${progress}%`;
+
+      if (startedAt !== null){
+        wpmEl.textContent = String(computeWPM(typedRaw, sec));
+      } else {
+        wpmEl.textContent = "0";
+      }
+    }
+
+    function escapeHTML(str){
+      return str
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    /* =========================
+       Accent insertion
+       ========================= */
+    function insertAtCursor(ch){
+      inputEl.focus();
+      const start = inputEl.selectionStart ?? inputEl.value.length;
+      const end = inputEl.selectionEnd ?? inputEl.value.length;
+
+      const before = inputEl.value.slice(0, start);
+      const after  = inputEl.value.slice(end);
+
+      inputEl.value = before + ch + after;
+
+      const newPos = start + ch.length;
+      inputEl.setSelectionRange(newPos, newPos);
+
+      if (inputEl.value.length > 0 && startedAt === null) startTimerIfNeeded();
+      updateAll();
+    }
+
+    /* =========================
+       Reference rendering as word spans (for hover translation)
+       ========================= */
+    function renderReferenceAsWords(text){
+      // Split keeping whitespace; wrap "word-like" tokens so we can hover them.
+      // Token rule: sequences of letters (including accents) and apostrophes/hyphen inside.
+      const tokens = text.split(/(\s+)/);
+      const html = tokens.map(tok => {
+        if (/^\s+$/.test(tok)) return escapeHTML(tok);
+
+        // Keep punctuation attached, but store a "clean" word for translation.
+        const clean = tok
+          .replace(/^[^A-Za-zÀ-ÖØ-öø-ÿœŒ’'-]+/g, "")
+          .replace(/[^A-Za-zÀ-ÖØ-öø-ÿœŒ’'-]+$/g, "");
+
+        if (!clean) return escapeHTML(tok);
+
+        return `<span class="refWord" data-word="${escapeHTMLAttr(clean)}">${escapeHTML(tok)}</span>`;
+      }).join("");
+
+      referenceEl.innerHTML = html;
+    }
+
+    function escapeHTMLAttr(str){
+      return str
+        .replaceAll("&","&amp;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;");
+    }
+
+    /* =========================
+       Translator logic (one word)
+       ========================= */
+    function normalizeWordForLookup(w){
+      return (w || "").toLowerCase()
+        .replaceAll("’","'")
+        .replace(/^[^a-zà-öø-ÿœ'-]+/gi,"")
+        .replace(/[^a-zà-öø-ÿœ'-]+$/gi,"");
+    }
+
+    async function translateWord(word, targetLang){
+      const w = normalizeWordForLookup(word);
+      if (!w) return "";
+
+      // Try LibreTranslate instances (no key) first
+      const fromLang = (targetLang === "es") ? "fr" : "es"; // simple assumption
+      for (const base of LT_INSTANCES){
+        try{
+          const t = await fetchWithTimeout(`${base.replace(/\/+$/,"")}/translate`, {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({
+              q: w,
+              source: "auto",
+              target: targetLang,
+              format: "text"
+            })
+          }, LT_TIMEOUT_MS);
+
+          if (t && typeof t.translatedText === "string" && t.translatedText.trim()){
+            return t.translatedText.trim();
+          }
+        }catch(_e){
+          // try next
+        }
+      }
+
+      // Fallback: tiny dictionary FR->ES
+      if (targetLang === "es" && FALLBACK_FR_ES[w]) return FALLBACK_FR_ES[w];
+
+      return "No disponible (offline / instancia no responde).";
+    }
+
+    async function fetchWithTimeout(url, options, timeoutMs){
+      const ctrl = new AbortController();
+      const id = setTimeout(() => ctrl.abort(), timeoutMs);
+      try{
+        const res = await fetch(url, {...options, signal: ctrl.signal});
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return await res.json();
+      } finally {
+        clearTimeout(id);
+      }
+    }
+
+    function showTip(x, y, word){
+      tipWordEl.textContent = word;
+      tipTransEl.textContent = "…";
+      tip.style.left = Math.min(window.innerWidth - 340, x + 12) + "px";
+      tip.style.top  = Math.min(window.innerHeight - 140, y + 12) + "px";
+      tip.style.display = "block";
+    }
+
+    function hideTip(){
+      tip.style.display = "none";
+    }
+
+    let tipLastWord = "";
+    let tipBusy = false;
+
+    async function updateTipTranslation(word){
+      if (tipBusy) return;
+      tipBusy = true;
+      try{
+        const lang = tipLangSel.value;
+        const out = await translateWord(word, lang);
+        tipTransEl.textContent = out;
+      } finally {
+        tipBusy = false;
+      }
+    }
+
+    /* =========================
+       News loader (GDELT)
+       ========================= */
+    async function loadNewsFromGdelt(){
+      sourceLabel.textContent = "Source: News (GDELT) … loading";
+      newsBtn.disabled = true;
+      newsBtn.textContent = "Loading…";
+      try{
+        const url = makeGdeltUrl();
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        // GDELT JSON fields can vary; commonly: articles array with title/url.
+        const articles = (data.articles || data.results || []);
+        const titles = articles
+          .map(a => (a.title || a.seendate || "").toString().trim())
+          .filter(Boolean)
+          .slice(0, 12);
+
+        if (!titles.length){
+          setTarget("Aucun titre trouvé. Réessaie plus tard.", "Source: News (GDELT) — empty");
+          return;
+        }
+
+        // Practice format: bullet-like lines
+        const practice = titles.map(t => `• ${t}`).join("\n");
+        setTarget(practice, "Source: News (GDELT) — headlines only");
+      } catch(e){
+        setTarget("Erreur en chargeant les titres. Vérifie ta connexion Internet.", "Source: News (GDELT) — error");
+      } finally {
+        newsBtn.disabled = false;
+        newsBtn.textContent = "News (GDELT)";
+      }
+    }
+
+    /* =========================
+       Donate button
+       ========================= */
+    const DONATE_KEY = "trainer_donate_url";
+    function getDonateUrl(){
+      return localStorage.getItem(DONATE_KEY) || "";
+    }
+    function setDonateUrl(url){
+      localStorage.setItem(DONATE_KEY, url);
+    }
+    function donate(){
+      const url = getDonateUrl();
+      if (url){
+        window.open(url, "_blank", "noopener,noreferrer");
+        return;
+      }
+      const input = prompt("Pega tu link de donación (BuyMeACoffee / PayPal / etc). Se guardará en este navegador:", "");
+      if (input && input.trim()){
+        setDonateUrl(input.trim());
+        alert("Listo. Ahora el botón ☕ abrirá tu link.");
+      }
+    }
+
+    /* =========================
+       Copy lock
+       ========================= */
+    function applyLockCopy(){
+      const lock = lockCopyEl.checked;
+      referenceEl.style.userSelect = lock ? "none" : "text";
+      if (lock){
+        referenceEl.addEventListener("copy", prevent, {passive:false});
+        referenceEl.addEventListener("cut", prevent, {passive:false});
+        referenceEl.addEventListener("contextmenu", prevent, {passive:false});
+      } else {
+        referenceEl.removeEventListener("copy", prevent);
+        referenceEl.removeEventListener("cut", prevent);
+        referenceEl.removeEventListener("contextmenu", prevent);
+      }
+    }
+    function prevent(e){ e.preventDefault(); }
+
+    /* =========================
+       Events
+       ========================= */
+    inputEl.addEventListener("input", () => {
+      if (paused) return; // don't allow typing to advance stats while paused
+      if (inputEl.value.length > 0 && startedAt === null) startTimerIfNeeded();
+      updateAll();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Tab"){
+        setTimeout(() => inputEl.focus(), 0);
+      }
+      if (e.key === "Escape"){
+        e.preventDefault();
+        restart();
+      }
+    });
+
+    restartBtn.addEventListener("click", restart);
+    newTextBtn.addEventListener("click", () => {
+      const pick = pickRandomPublicDomain();
+      setTarget(pick.text, `Source: Public domain — ${pick.title}`);
+    });
+    newsBtn.addEventListener("click", loadNewsFromGdelt);
+    pauseBtn.addEventListener("click", togglePause);
+    donateBtn.addEventListener("click", donate);
+
+    ignoreSpacesEl.addEventListener("change", updateAll);
+    lockCopyEl.addEventListener("change", applyLockCopy);
+
+    useCustomBtn.addEventListener("click", () => {
+      const t = customTextEl.value.trim();
+      if (!t) return;
+      setTarget(t, "Source: custom paste");
+    });
+
+    clearCustomBtn.addEventListener("click", () => {
+      customTextEl.value = "";
+      customTextEl.focus();
+    });
+
+    accentBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-char]");
+      if (!btn) return;
+      e.preventDefault();
+      if (paused) return;
+      insertAtCursor(btn.dataset.char);
+    });
+
+    let capsMode = false;
+    toggleCapsBtn.addEventListener("click", () => {
+      capsMode = !capsMode;
+      const map = {
+        "é":"É","è":"È","ê":"Ê","ë":"Ë",
+        "à":"À","â":"Â","î":"Î","ï":"Ï",
+        "ô":"Ô","ù":"Ù","û":"Û","ç":"Ç",
+        "œ":"Œ","æ":"Æ","’":"’",
+        "É":"é","È":"è","Ê":"ê","Ë":"ë",
+        "À":"à","Â":"â","Î":"î","Ï":"ï",
+        "Ô":"ô","Ù":"ù","Û":"û","Ç":"ç",
+        "Œ":"œ","Æ":"æ"
+      };
+      const btns = accentBar.querySelectorAll("button[data-char]");
+      btns.forEach(b => {
+        const current = b.dataset.char;
+        const swapped = map[current] || current;
+        b.dataset.char = swapped;
+        b.textContent = swapped;
+      });
+      inputEl.focus();
+    });
+
+    function restart(){
+      inputEl.value = "";
+      overlayEl.innerHTML = "";
+      stopTimer();
+      // Keep current targetText, just re-render reference words
+      renderReferenceAsWords(targetText);
+      updateAll();
+      inputEl.focus();
+    }
+
+    /* Translator hover on reference words */
+    referenceEl.addEventListener("mousemove", async (e) => {
+      const span = e.target.closest(".refWord");
+      if (!span) return;
+
+      const word = span.getAttribute("data-word") || "";
+      if (!word) return;
+
+      // keep tooltip open and anchored near cursor
+      showTip(e.clientX, e.clientY, word);
+
+      const lang = targetLangSel.value;
+      tipLangSel.value = lang;
+
+      if (word !== tipLastWord){
+        tipLastWord = word;
+        await updateTipTranslation(word);
+      }
+    });
+
+    referenceEl.addEventListener("mouseleave", () => {
+      tipLastWord = "";
+      hideTip();
+    });
+
+    tipLangSel.addEventListener("change", async () => {
+      if (!tipLastWord) return;
+      await updateTipTranslation(tipLastWord);
+    });
+
+    targetLangSel.addEventListener("change", () => {
+      // also changes tooltip default
+      tipLangSel.value = targetLangSel.value;
+    });
+
+    tipCopyBtn.addEventListener("click", async () => {
+      const txt = `${tipWordEl.textContent} → ${tipTransEl.textContent}`;
+      try{
+        await navigator.clipboard.writeText(txt);
+      }catch(_e){}
+    });
+
+    tipCloseBtn.addEventListener("click", hideTip);
+
+    translatorTestBtn.addEventListener("click", async () => {
+      translatorStatus.textContent = "Status: probando…";
+      const out = await translateWord("bonjour", targetLangSel.value);
+      translatorStatus.textContent = "Status: " + (out && !out.startsWith("No disponible") ? "OK (LibreTranslate)" : "fallback / no response");
+    });
+
+    /* Prevent context menu inside tip */
+    tip.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    /* =========================
+       Init
+       ========================= */
+    (function init(){
+      const pick = pickRandomPublicDomain();
+      setTarget(pick.text, `Source: Public domain — ${pick.title}`);
+      applyLockCopy();
+
+      // donate button state hint (optional)
+      const d = getDonateUrl();
+      if (!d) donateBtn.title = "Configura tu link de donación (se guarda en este navegador).";
+    })();
+  </script>
+</body>
+</html>
